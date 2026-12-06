@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { handleSuccess, handleError } from '../utils';
 import { ToastContainer } from 'react-toastify';
+import apiBase from '../api';
 
 function Home() {
     const [loggedInUser, setLoggedIn] = useState('');
@@ -40,7 +41,7 @@ function Home() {
     const fetchProducts = async () => {
         try {
             const response = await fetch(
-                'https://authentication-system-phi-six.vercel.app/products',
+                `${apiBase}/products`,
                 {
                     method: 'GET',
                     headers: {
@@ -67,15 +68,11 @@ function Home() {
     };
 
     return (
-        <div className="container">
-
-            <h1>Welcome {loggedInUser}</h1>
-
-            <button onClick={handleLogout}>
-                Logout
-            </button>
-
-            <hr />
+        <div className="container home-panel">
+            <div className="home-heading">
+                <h1>Welcome, {loggedInUser}</h1>
+                <button className="primary-button" onClick={handleLogout}>Log out</button>
+            </div>
 
             <h2>Our Products</h2>
 

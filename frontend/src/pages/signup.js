@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import { handleError, handleSuccess } from '../utils';
+import apiBase from '../api';
 
 function Signup() {
   const [signupInfo, setSignupInfo] = useState({
@@ -32,7 +33,7 @@ function Signup() {
     }
 
     try {
-      const url = 'https://authentication-system-phi-six.vercel.app/auth/signup';
+      const url = `${apiBase}/auth/signup`;
 
       const response = await fetch(url, {
         method: 'POST',
@@ -74,70 +75,53 @@ function Signup() {
 
   return (
     <div className="container">
-      <h1>Signup Page</h1>
+      <h1>Create an account</h1>
+      <p className="page-intro">Sign up to get started.</p>
 
       <form onSubmit={handleSignup}>
-        <div>
-          <label htmlFor="username">
-            Username
-          </label>
-
+        <div className="form-field">
+          <label htmlFor="username">Username</label>
           <input
-            onChange={handleChange}
-            type="text"
             id="username"
             name="username"
-            autoFocus
+            type="text"
+            autoComplete="username"
             placeholder="johndoe"
             value={signupInfo.username}
-          />
-
-          <br />
-
-          <label htmlFor="email">
-            Email
-          </label>
-
-          <input
             onChange={handleChange}
-            type="email"
+          />
+        </div>
+        <div className="form-field">
+          <label htmlFor="email">Email</label>
+          <input
             id="email"
             name="email"
+            type="email"
+            autoComplete="email"
             placeholder="johndoe@example.com"
             value={signupInfo.email}
-          />
-
-          <br />
-
-          <label htmlFor="password">
-            Password
-          </label>
-
-          <input
             onChange={handleChange}
-            type="password"
+          />
+        </div>
+        <div className="form-field">
+          <label htmlFor="password">Password</label>
+          <input
             id="password"
             name="password"
+            type="password"
+            autoComplete="new-password"
             placeholder="Enter your password"
             value={signupInfo.password}
+            onChange={handleChange}
           />
-
-          <br />
-
-          <button type="submit">
-            Sign Up
-          </button>
-
-          <br />
-
-          <span>
-            Already have an account?{' '}
-            <Link to="/login">
-              Login
-            </Link>
-          </span>
         </div>
+        <button className="primary-button" type="submit">Sign up</button>
       </form>
+
+      <p className="auth-link">
+        Already have an account?{' '}
+        <Link to="/login">Log in</Link>
+      </p>
 
       <ToastContainer />
     </div>

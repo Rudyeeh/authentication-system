@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import { handleError, handleSuccess } from '../utils';
+import apiBase from '../api';
 
 function Login({ setIsLoggedIn }) {
   const [loginInfo, setLoginInfo] = useState({
@@ -32,7 +33,7 @@ function Login({ setIsLoggedIn }) {
 
     try {
       const response = await fetch(
-        'https://authentication-system-phi-six.vercel.app/auth/login',
+        `${apiBase}/auth/login`,
         {
           method: 'POST',
           headers: {
@@ -71,50 +72,41 @@ function Login({ setIsLoggedIn }) {
 
   return (
     <div className="container">
-      <h1>Login Page</h1>
+      <h1>Welcome back</h1>
+      <p className="page-intro">Log in to access your account.</p>
 
       <form onSubmit={handleLogin}>
-        <div>
-          <label htmlFor="identifier">
-            Username or Email
-          </label>
-
+        <div className="form-field">
+          <label htmlFor="identifier">Username or email</label>
           <input
-            onChange={handleChange}
-            type="text"
             id="identifier"
             name="identifier"
+            type="text"
+            autoComplete="username"
             placeholder="Enter username or email"
             value={loginInfo.identifier}
-          />
-
-          <br />
-
-          <label htmlFor="password">
-            Password
-          </label>
-
-          <input
             onChange={handleChange}
-            type="password"
+          />
+        </div>
+        <div className="form-field">
+          <label htmlFor="password">Password</label>
+          <input
             id="password"
             name="password"
+            type="password"
+            autoComplete="current-password"
             placeholder="Enter your password"
             value={loginInfo.password}
+            onChange={handleChange}
           />
-
-          <br />
-
-          <button type="submit">Login</button>
-
-          <br />
-
-          <span>
-            Don't have an account?
-            <Link to="/signup">Signup</Link>
-          </span>
         </div>
+        <button className="primary-button" type="submit">Log in</button>
       </form>
+
+      <p className="auth-link">
+        Don't have an account?{' '}
+        <Link to="/signup">Sign up</Link>
+      </p>
 
       <ToastContainer />
     </div>

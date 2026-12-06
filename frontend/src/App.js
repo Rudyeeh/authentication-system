@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 
 import './App.css';
+import Appearance from './Appearance';
 import Home from './pages/home';
 import Login from './pages/login';
 import Signup from './pages/signup';
@@ -38,15 +39,11 @@ function App() {
             : children;
     };
 
-    if (checkingAuth) {
-        return <p>Checking authentication...</p>;
-    }
-
     return (
-        <div className="App">
+        <Appearance>
             <RefreshHandler setIsLoggedIn={setIsLoggedIn} />
 
-            <Routes>
+            {checkingAuth ? <p role="status">Checking authentication…</p> : <Routes>
                 <Route
                     path="/"
                     element={
@@ -60,11 +57,11 @@ function App() {
                 <Route
                     path="/login"
                     element={
-                    <PublicRoute>
-                        <Login setIsLoggedIn={setIsLoggedIn} />
-                    </PublicRoute>
-    }
-/>
+                        <PublicRoute>
+                            <Login setIsLoggedIn={setIsLoggedIn} />
+                        </PublicRoute>
+                    }
+                />
 
                 <Route
                     path="/signup"
@@ -83,8 +80,8 @@ function App() {
                         </PrivateRoute>
                     }
                 />
-            </Routes>
-        </div>
+            </Routes>}
+        </Appearance>
     );
 }
 
