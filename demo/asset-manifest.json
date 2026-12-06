@@ -1,0 +1,12 @@
+{
+  "files": {
+    "main.css": "/authentication-system/demo/static/css/main.c2416bc5.css",
+    "main.js": "/authentication-system/demo/static/js/main.7bcd9916.js",
+    "static/js/206.a3ecc4b9.chunk.js": "/authentication-system/demo/static/js/206.a3ecc4b9.chunk.js",
+    "index.html": "/authentication-system/demo/index.html"
+  },
+  "entrypoints": [
+    "static/css/main.c2416bc5.css",
+    "static/js/main.7bcd9916.js"
+  ]
+}
