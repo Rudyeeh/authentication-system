@@ -37,8 +37,8 @@ async function sendSignupCode(req, res) {
     const email = req.body.email.trim().toLowerCase();
     const inbox = email.replace(/^(.*?)@(gmail|googlemail)\.com$/, (_, name) =>
         `${name.split('+')[0].replace(/\./g, '')}@gmail.com`);
-    if (!await take(['otp', inbox], 3, hour, res)) return;
-    if (!await take(['otp', 'total'], 20, hour, res)) return;
+    if (!await take(['otp', inbox], 1, hour, res)) return;
+    if (!await take(['otp', 'total'], 3, 24 * hour, res)) return;
 
     const id = randomBytes(24).toString('hex');
     const code = String(randomInt(1000000)).padStart(6, '0');
@@ -75,7 +75,7 @@ async function signup(req, res) {
     const { challengeId, code, username, password } = req.body;
     const email = req.body.email.toLowerCase();
     const attempt = await challenges.findOneAndUpdate({
-        _id: challengeId, email, attempts: { $lt: 5 }, expiresAt: { $gt: new Date() }
+        _id: challengeId, email, attempts: { $lt: 3 }, expiresAt: { $gt: new Date() }
     }, { $inc: { attempts: 1 } });
     if (!attempt) return reply(res, 400, 'Invalid, expired, or exhausted code.');
     const challenge = await challenges.findOneAndDelete({
@@ -88,7 +88,7 @@ async function signup(req, res) {
 
     try {
         await User.init();
-        if (!await take(['accounts', 'total'], 30, 24 * hour, res)) return;
+        if (!await take(['accounts', 'total'], 1, 24 * hour, res)) return;
         await User.create({ username, email, password: await bcrypt.hash(password, 12), emailVerifiedAt: new Date() });
     } catch (error) {
         if (error.code === 11000) return reply(res, 409, 'That username or email is already in use.');
@@ -99,7 +99,7 @@ async function signup(req, res) {
 
 async function login(req, res) {
     const { identifier, password } = req.body;
-    if (!await take(['login', identifier.toLowerCase()], 15, hour, res)) return;
+    if (!await take(['login', identifier.toLowerCase()], 3, hour, res)) return;
     const user = await User.findOne({
         $or: [{ username: identifier }, { email: { $in: [identifier, identifier.toLowerCase()] } }]
     }).select('+password');
@@ -128,7 +128,7 @@ async function googleLogin(req, res) {
     if (!email.endsWith('@gmail.com') && !profile.hd) {
         return reply(res, 403, 'Use a Gmail or Google Workspace account.');
     }
-    if (!await take(['accounts', 'total'], 30, 24 * hour, res)) return;
+    if (!await take(['accounts', 'total'], 1, 24 * hour, res)) return;
     try {
         await User.init();
         const user = await User.create({

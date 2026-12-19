@@ -9,4 +9,6 @@ Set the variables from `.env.example` in the Vercel **backend** project. Use ind
 
 The API shares expiring MongoDB rate-limit counters across serverless instances. Index creation must be permitted for the account, challenge and counter collections. Vercel provides platform DDoS mitigation. Any project-specific firewall rules for auth traffic must be configured on the Vercel backend project.
 
+Email and Google sign-up share one account-creation slot per UTC day. The API reserves the slot before writing the user, so even a failed write can consume it. Verification emails are limited to three per UTC day and one per inbox per hour. Each code allows three verification attempts. Password sign-in allows five requests per IP per 15 minutes and three per identifier per hour. Google sign-in allows three requests per IP per 15 minutes.
+
 Google sign-in creates accounts for Gmail and Google Workspace users. Existing email/password accounts keep their original sign-in method. Email OTP verifies ownership during registration. Existing password accounts continue to sign in without an OTP.

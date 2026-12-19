@@ -20,12 +20,12 @@ export default function SecurityDashboard() {
                 </article>
                 <article className="product-card">
                     <h3>Rate limiting</h3>
-                    <p>API instances share MongoDB counters. Password sign-in allows 20 requests per IP every 15 minutes. Over-limit requests receive HTTP 429 and a retry time.</p>
-                    <p>Code requests have per-IP and per-inbox limits and a 20-email hourly budget. Signup methods share a 30-account daily budget.</p>
+                    <p>Password sign-in allows five requests per IP every 15 minutes and three per identifier per hour. The API returns HTTP 429 with a retry time when a rate limit is reached.</p>
+                    <p>Verification emails are capped at three per UTC day. Email and Google signup share one new-account slot per UTC day.</p>
                 </article>
                 <article className="product-card">
                     <h3>Account verification</h3>
-                    <p>New password accounts require a six-digit email code. It expires after 10 minutes, allows five verification attempts, and can be used once.</p>
+                    <p>New password accounts require a six-digit email code. It expires after 10 minutes, allows three verification attempts, and can be used once.</p>
                     <p>Google sign-in validates the token server-side and identifies returning users by their Google account ID.</p>
                 </article>
                 <article className="product-card">

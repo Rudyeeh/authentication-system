@@ -12,7 +12,7 @@ test('signup requires a matching, single-use email code before creating a user',
     let users = 0;
     context.mock.method(challenges, 'create', async challenge => { pending = { ...challenge, attempts: 0 }; });
     context.mock.method(challenges, 'findOneAndUpdate', async query => {
-        if (pending?._id !== query._id || pending.email !== query.email || pending.attempts >= 5) return null;
+        if (pending?._id !== query._id || pending.email !== query.email || pending.attempts >= query.attempts.$lt) return null;
         pending.attempts++;
         return pending;
     });
