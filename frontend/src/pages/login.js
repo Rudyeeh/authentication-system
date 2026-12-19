@@ -1,9 +1,10 @@
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import { handleError, handleSuccess } from '../utils';
 import apiBase from '../api';
+import GoogleSignIn from '../GoogleSignIn';
 
 function Login({ setIsLoggedIn }) {
   const [loginInfo, setLoginInfo] = useState({
@@ -22,24 +23,16 @@ function Login({ setIsLoggedIn }) {
     });
   };
 
-  const handleLogin = async (e) => {
-    e.preventDefault();
-
-    const { identifier, password } = loginInfo;
-
-    if (!identifier || !password) {
-      return handleError('Please fill all fields');
-    }
-
+  const signIn = useCallback(async (method, payload) => {
     try {
       const response = await fetch(
-        `${apiBase}/auth/login`,
+        `${apiBase}/auth/${method}`,
         {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify(loginInfo)
+          body: JSON.stringify(payload)
         }
       );
 
@@ -68,6 +61,12 @@ function Login({ setIsLoggedIn }) {
     } catch (error) {
       handleError('Login failed. Please try again.');
     }
+  }, [navigate, setIsLoggedIn]);
+
+  const googleSignIn = useCallback(credential => signIn('google', { credential }), [signIn]);
+  const handleLogin = event => {
+    event.preventDefault();
+    signIn('login', loginInfo);
   };
 
   return (
@@ -85,6 +84,7 @@ function Login({ setIsLoggedIn }) {
             autoComplete="username"
             placeholder="Enter username or email"
             value={loginInfo.identifier}
+            required
             onChange={handleChange}
           />
         </div>
@@ -97,11 +97,13 @@ function Login({ setIsLoggedIn }) {
             autoComplete="current-password"
             placeholder="Enter your password"
             value={loginInfo.password}
+            required
             onChange={handleChange}
           />
         </div>
         <button className="primary-button" type="submit">Log in</button>
       </form>
+      <GoogleSignIn onCredential={googleSignIn} />
 
       <p className="auth-link">
         Don't have an account?{' '}

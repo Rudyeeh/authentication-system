@@ -14,8 +14,10 @@ const userSchema = new schema({
     },
     password: {
         type: String,
-        required: true
-    }
+        select: false
+    },
+    googleSubject: { type: String, unique: true, sparse: true, select: false },
+    emailVerifiedAt: Date
 });
 const UserModel = mongoose.model('users', userSchema);
 module.exports = UserModel;

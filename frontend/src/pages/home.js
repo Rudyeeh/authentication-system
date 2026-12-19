@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { handleSuccess, handleError } from '../utils';
 import { ToastContainer } from 'react-toastify';
 import apiBase from '../api';
+import SecurityDashboard from '../SecurityDashboard';
 
 function Home() {
     const [loggedInUser, setLoggedIn] = useState('');
@@ -74,6 +75,7 @@ function Home() {
                 <button className="primary-button" onClick={handleLogout}>Log out</button>
             </div>
 
+            <SecurityDashboard />
             <h2>Our Products</h2>
 
             {loading ? (

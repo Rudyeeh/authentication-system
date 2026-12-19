@@ -286,3 +286,41 @@
 
 .product-card h3, .product-card p { margin: 0; }
 .product-card p { margin-top: .35rem; }
+
+.google-sign-in:not(:empty) {
+  display: flex;
+  justify-content: center;
+  margin-top: 1rem;
+}
+
+.primary-button:disabled, .mode-toggle:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+.security-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  gap: .75rem;
+}
+
+.traffic-workers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  margin-block: .75rem;
+}
+
+.traffic-workers span {
+  flex: 1;
+  min-width: 4.5rem;
+  text-align: center;
+  border-radius: .5rem;
+  padding: .35rem;
+  background: var(--wash);
+}
+
+.traffic-workers strong {
+  display: block;
+  color: var(--accent);
+}

@@ -1,142 +1,153 @@
-
 const bcrypt = require('bcrypt');
-const UserModel = require('../Models/user');
+const { createHmac, randomBytes, randomInt } = require('node:crypto');
+const { OAuth2Client } = require('google-auth-library');
 const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
+const User = require('../Models/user');
+const { take, hour } = require('../Middleware/authLimits');
 
+const googleClient = new OAuth2Client();
+const challenges = mongoose.model('SignupChallenge', new mongoose.Schema({
+    _id: String,
+    email: String,
+    digest: String,
+    attempts: { type: Number, default: 0 },
+    expiresAt: { type: Date, expires: 0 }
+}));
+const expiryMinutes = 10;
 
-// SIGNUP
-const signup = async (req, res) => {
-    try {
-        const { username, email, password } = req.body;
+function reply(res, status, message) {
+    return res.status(status).json({ success: status < 400, message });
+}
 
-        // Check existing user
-        const existingUser = await UserModel.findOne({
-            $or: [
-                { username },
-                { email }
-            ]
-        });
+function otpDigest(id, code) {
+    return createHmac('sha256', process.env.OTP_SECRET || process.env.JWT_SECRET)
+        .update(`signup:${id}:${code}`).digest('hex');
+}
 
-        if (existingUser) {
-            return res.status(409).json({
-                success: false,
-                message: 'User already exists'
-            });
-        }
+function session(res, user) {
+    const jwtToken = jwt.sign({ userId: user._id, email: user.email }, process.env.JWT_SECRET, { expiresIn: '1h' });
+    return res.json({ success: true, jwtToken, name: user.username, email: user.email });
+}
 
-        // Hash password
-        const hashedPassword = await bcrypt.hash(password, 10);
-
-        // Create user
-        const user = new UserModel({
-            username,
-            email,
-            password: hashedPassword
-        });
-
-        await user.save();
-
-        return res.status(201).json({
-            success: true,
-            message: 'User created successfully'
-        });
-
-    } catch (error) {
-        console.error('Signup error:', error);
-
-        return res.status(500).json({
-            success: false,
-            message: 'Internal Server Error'
-        });
+async function sendSignupCode(req, res) {
+    if (!process.env.RESEND_API_KEY || !process.env.OTP_FROM_EMAIL) {
+        return reply(res, 503, 'Email sign-up is temporarily unavailable.');
     }
-};
+    const email = req.body.email.trim().toLowerCase();
+    const inbox = email.replace(/^(.*?)@(gmail|googlemail)\.com$/, (_, name) =>
+        `${name.split('+')[0].replace(/\./g, '')}@gmail.com`);
+    if (!await take(['otp', inbox], 3, hour, res)) return;
+    if (!await take(['otp', 'total'], 20, hour, res)) return;
 
-
-// LOGIN
-const login = async (req, res) => {
+    const id = randomBytes(24).toString('hex');
+    const code = String(randomInt(1000000)).padStart(6, '0');
+    await challenges.create({
+        _id: id,
+        email,
+        digest: otpDigest(id, code),
+        expiresAt: new Date(Date.now() + expiryMinutes * 60 * 1000)
+    });
     try {
-        const { identifier, password } = req.body;
-
-        // Find user by username or email
-        const existingUser = await UserModel.findOne({
-            $or: [
-                { username: identifier },
-                { email: identifier }
-            ]
-        });
-
-        if (!existingUser) {
-            return res.status(401).json({
-                success: false,
-                message: 'Invalid username or email'
-            });
-        }
-
-        // Compare password
-        const isMatch = await bcrypt.compare(
-            password,
-            existingUser.password
-        );
-
-        if (!isMatch) {
-            return res.status(401).json({
-                success: false,
-                message: 'Invalid password'
-            });
-        }
-
-        // Generate JWT token
-        const jwtToken = jwt.sign(
-            {
-                userId: existingUser._id,
-                email: existingUser.email
+        const response = await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: {
+                Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+                'Content-Type': 'application/json'
             },
-            process.env.JWT_SECRET,
-            {
-                expiresIn: '1h'
-            }
-        );
-
-        return res.status(200).json({
-            success: true,
-            message: 'Login successful',
-            jwtToken,
-            name: existingUser.username,
-            email: existingUser.email
+            body: JSON.stringify({
+                from: process.env.OTP_FROM_EMAIL,
+                to: [email],
+                subject: 'Your account verification code',
+                text: `Your verification code is ${code}. It expires in ${expiryMinutes} minutes.`
+            }),
+            signal: AbortSignal.timeout(5000)
         });
-
-    } catch (error) {
-        console.error('Login error:', error);
-
-        return res.status(500).json({
-            success: false,
-            message: 'Internal Server Error'
-        });
+        if (!response.ok) throw new Error('Email provider rejected the request');
+    } catch {
+        await challenges.deleteOne({ _id: id });
+        return reply(res, 503, 'Could not send the code. Please try again later.');
     }
-};
+    return res.json({ success: true, challengeId: id });
+}
 
+async function signup(req, res) {
+    const { challengeId, code, username, password } = req.body;
+    const email = req.body.email.toLowerCase();
+    const attempt = await challenges.findOneAndUpdate({
+        _id: challengeId, email, attempts: { $lt: 5 }, expiresAt: { $gt: new Date() }
+    }, { $inc: { attempts: 1 } });
+    if (!attempt) return reply(res, 400, 'Invalid, expired, or exhausted code.');
+    const challenge = await challenges.findOneAndDelete({
+        _id: challengeId,
+        email,
+        digest: otpDigest(challengeId, code),
+        expiresAt: { $gt: new Date() }
+    });
+    if (!challenge) return reply(res, 400, 'Invalid or expired code.');
 
-// LOGOUT
-const logout = async (req, res) => {
     try {
-        return res.status(200).json({
-            success: true,
-            message: 'Logout successful'
-        });
-
+        await User.init();
+        if (!await take(['accounts', 'total'], 30, 24 * hour, res)) return;
+        await User.create({ username, email, password: await bcrypt.hash(password, 12), emailVerifiedAt: new Date() });
     } catch (error) {
-        console.error('Logout error:', error);
-
-        return res.status(500).json({
-            success: false,
-            message: 'Internal Server Error'
-        });
+        if (error.code === 11000) return reply(res, 409, 'That username or email is already in use.');
+        throw error;
     }
-};
+    return reply(res, 201, 'Account created. You can now log in.');
+}
 
+async function login(req, res) {
+    const { identifier, password } = req.body;
+    if (!await take(['login', identifier.toLowerCase()], 15, hour, res)) return;
+    const user = await User.findOne({
+        $or: [{ username: identifier }, { email: { $in: [identifier, identifier.toLowerCase()] } }]
+    }).select('+password');
+    if (!user?.password || !await bcrypt.compare(password, user.password)) {
+        return reply(res, 401, 'Invalid username, email, or password.');
+    }
+    return session(res, user);
+}
 
-module.exports = {
-    signup,
-    login,
-    logout
-};
+async function googleLogin(req, res) {
+    const audience = process.env.GOOGLE_CLIENT_ID;
+    if (!audience) return reply(res, 503, 'Google sign-in is temporarily unavailable.');
+    let profile;
+    try {
+        const ticket = await googleClient.verifyIdToken({ idToken: req.body.credential, audience });
+        profile = ticket.getPayload();
+    } catch {
+        return reply(res, 401, 'Google could not verify this sign-in.');
+    }
+    if (!profile?.sub || !profile.email || profile.email_verified !== true) {
+        return reply(res, 401, 'Google could not verify this email.');
+    }
+    const existing = await User.findOne({ googleSubject: profile.sub });
+    if (existing) return session(res, existing);
+    const email = profile.email.toLowerCase();
+    if (!email.endsWith('@gmail.com') && !profile.hd) {
+        return reply(res, 403, 'Use a Gmail or Google Workspace account.');
+    }
+    if (!await take(['accounts', 'total'], 30, 24 * hour, res)) return;
+    try {
+        await User.init();
+        const user = await User.create({
+            username: `user-${randomBytes(5).toString('hex')}`,
+            email,
+            googleSubject: profile.sub,
+            emailVerifiedAt: new Date()
+        });
+        return session(res, user);
+    } catch (error) {
+        if (error.code !== 11000) throw error;
+        const concurrent = await User.findOne({ googleSubject: profile.sub });
+        if (concurrent) return session(res, concurrent);
+        return reply(res, 409, 'This email is already registered. Use your existing sign-in method.');
+    }
+}
+
+function logout(req, res) {
+    return reply(res, 200, 'Logout successful');
+}
+
+module.exports = { signup, sendSignupCode, login, googleLogin, logout };
